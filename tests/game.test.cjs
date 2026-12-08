@@ -1,6 +1,9 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const path = require('node:path');
 const vm = require('node:vm');
+const root = path.join(__dirname, '..');
+const gameDir = path.join(root, 'games', 'hamdoku');
 
 class Element {
   constructor(id = '') { this.id = id; this.children = []; this.listeners = {}; this.dataset = {}; this.style = { setProperty() {} }; this.flags = new Set(); this.classList = { add: x => this.flags.add(x), remove: x => this.flags.delete(x), contains: x => this.flags.has(x) }; }
@@ -26,7 +29,12 @@ function makeApp(initial = null) {
   let stored = initial;
   const doc = {
     querySelector: s => s === '.game-area' ? new Element() : els[s.slice(1)],
-    querySelectorAll: () => [], getElementById: id => els[id], createElement: () => new Element()
+    querySelectorAll: () => [], getElementById: id => els[id], createElement: () => new Element(),
+    elementFromPoint(x, y) {
+      const size = app.window.HamDoku.getState().size;
+      const col = Math.floor(x / (400 / size)), row = Math.floor(y / (400 / size));
+      return col >= 0 && col < size && row >= 0 && row < size ? els.board.children[row * size + col] : null;
+    }
   };
   let finishArrival;
   const win = {
@@ -34,7 +42,7 @@ function makeApp(initial = null) {
     clearTimeout, scrollTo() {}, matchMedia: () => ({ matches: true })
   };
   const app = { els, window: win, saved: () => stored, finishArrival: () => finishArrival() };
-  vm.runInNewContext(fs.readFileSync('game.js', 'utf8'), { document: doc, window: win, localStorage: { getItem: () => stored, setItem: (_, v) => { stored = v; } }, navigator: {}, Date, Math, JSON, Set, Array, Number, String, Error });
+  vm.runInNewContext(fs.readFileSync(path.join(gameDir, 'game.js'), 'utf8'), { document: doc, window: win, localStorage: { getItem: () => stored, setItem: (_, v) => { stored = v; } }, navigator: {}, Date, Math, JSON, Set, Array, Number, String, Error });
   app.event = (type, index, x, y) => els.board.fire(type, { pointerId: 1, button: 0, target: els.board.children[index], clientX: x, clientY: y, preventDefault() {} });
   app.tap = index => { const n = win.HamDoku.getState().size; const x = (index % n + .5) * 400 / n, y = (Math.floor(index / n) + .5) * 400 / n; app.event('pointerdown', index, x, y); app.event('pointerup', index, x, y); };
   app.swipe = (...indices) => indices.forEach((index, i) => {
@@ -152,11 +160,11 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
   assert.equal(makeApp(legacyApp.saved()).window.HamDoku.getState().marks[legacyMark], 1, 'restore an X on an empty solution cell');
   const levelTwo = makeApp(JSON.stringify({ level: 2, soundEnabled: false })); levelTwo.els['restart-button'].fire('click'); levelTwo.els['confirm-accept'].fire('click'); assert.equal(levelTwo.window.HamDoku.getState().level, 2, 'stage reset preserves level'); levelTwo.els['settings-button'].fire('click'); levelTwo.els['reset-progress-button'].fire('click'); assert(levelTwo.els['confirm-dialog'].open); levelTwo.els['confirm-cancel'].fire('click'); assert.equal(levelTwo.window.HamDoku.getState().level, 2); levelTwo.els['reset-progress-button'].fire('click'); levelTwo.els['confirm-accept'].fire('click'); assert.equal(levelTwo.window.HamDoku.getState().level, 1);
   for (let level = 1; level <= 21; level++) { const s = makeApp(JSON.stringify({level})).window.HamDoku.getState(); assert(s.unique); assert.equal(new Set(s.solution.map(i => i % s.size)).size, s.size); assert.equal(new Set(s.solution.map(i => s.regions[i])).size, s.size); for (let r=1;r<s.size;r++) assert(Math.abs(s.solution[r]%s.size-s.solution[r-1]%s.size)>1); for(let c=0;c<s.size;c++){const group=s.regions.map((v,i)=>v===c?i:-1).filter(i=>i>=0),seen=new Set([group[0]]),q=[group[0]];while(q.length){const i=q.shift();for(const j of group)if(!seen.has(j)&&Math.abs(Math.floor(i/s.size)-Math.floor(j/s.size))+Math.abs(i%s.size-j%s.size)===1){seen.add(j);q.push(j)}} assert.equal(seen.size,group.length);}}
-  const html = fs.readFileSync('index.html', 'utf8');
-  const css = fs.readFileSync('styles.css', 'utf8');
-  const seed = fs.readFileSync('assets/seed.png');
-  const silhouette = fs.readFileSync('assets/silhouette.png');
-  assert(fs.readFileSync('game.js', 'utf8').includes('./assets/seed.png'), 'life icons use the seed asset');
+  const html = fs.readFileSync(path.join(gameDir, 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(gameDir, 'styles.css'), 'utf8');
+  const seed = fs.readFileSync(path.join(gameDir, 'assets/seed.png'));
+  const silhouette = fs.readFileSync(path.join(gameDir, 'assets/silhouette.png'));
+  assert(fs.readFileSync(path.join(gameDir, 'game.js'), 'utf8').includes('./assets/seed.png'), 'life icons use the seed asset');
   assert(seed.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10])) && seed[25] === 6, 'seed asset is a transparent RGBA PNG');
   assert(silhouette.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10])) && silhouette[25] === 6, 'silhouette asset is a transparent RGBA PNG');
   assert(css.includes('-webkit-mask: url("./assets/silhouette.png")') && css.includes('mask: url("./assets/silhouette.png")'), 'progress silhouette uses the image mask');
@@ -165,5 +173,6 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
   assert(css.includes('.region-dot::after { content: none; display: none; }'), 'CSS-drawn progress silhouette is removed');
   assert(css.includes('.board { display: grid; aspect-ratio: 1;') || /\.board\s*\{[^}]*aspect-ratio:\s*1/s.test(css), 'board remains square');
   assert(css.includes('100dvh') && css.includes('max-width: 459px'), 'small mobile viewport styles are present');
+  assert(html.includes('href="../../"'), 'HamDoku has a relative link back to the portal');
   console.log('Passed: bidirectional swipes, tap and double tap, modal cancellation and reset, legacy storage, completion and advancement on levels 1–24, uniqueness and connected regions on levels 1–21.');
 })().catch(error => { console.error(error); process.exitCode = 1; });

@@ -4,89 +4,77 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#fbf5ef">
-  <meta name="description" content="キンクマハムスターと遊ぶ、やさしいロジックパズル。">
-  <title>HamDoku — ハムスターパズル</title>
-  <link rel="stylesheet" href="./styles.css">
-  <script src="./game.js" defer></script>
+  <meta name="description" content="ハムスターと遊ぶ、ちいさなカジュアルゲーム集。">
+  <title>HamGames — ハムスターゲーム</title>
+  <link rel="stylesheet" href="./portal.css">
+  <script src="./portal.js" defer></script>
 </head>
 <body>
-  <main class="app-shell">
-    <header class="topbar">
-      <button class="icon-button" id="restart-button" aria-label="このレベルをやり直す" title="やり直す">↶</button>
-      <div class="level-label"><span>レベル</span><strong id="level-number">1</strong></div>
-      <button class="icon-button" id="settings-button" aria-label="設定" title="設定">⚙</button>
+  <main class="site-shell">
+    <header class="site-header">
+      <a class="brand" href="./" aria-label="HamGames ホーム">
+        <span class="brand-mark" aria-hidden="true">h</span>
+        <span>Ham<span class="brand-light">Games</span></span>
+      </a>
+      <span class="header-note"><span class="live-dot" aria-hidden="true"></span> 1つのゲームが遊べます</span>
     </header>
 
-    <section class="status-row" aria-label="プレイ状況">
-      <div class="seeds" id="seeds" aria-label="ライフ"></div>
-      <div class="feedback-row"><img id="hamster-face" class="status-face" src="./assets/normal.png" alt=""><p class="status-message" id="status-message" aria-live="polite"></p></div>
+    <section class="hero-panel" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="eyebrow-star" aria-hidden="true">✳</span> HAMSTER GAME COLLECTION</p>
+        <h1 id="hero-title">Ham<span>Games</span></h1>
+        <p class="hero-caption">ハムスターと遊ぶ、<br>ちいさなゲーム集。</p>
+        <a class="browse-link" href="#games">ゲームをえらぶ <span aria-hidden="true">↓</span></a>
+      </div>
+      <div class="hero-visual" aria-hidden="true">
+        <span class="halo halo-one"></span>
+        <span class="halo halo-two"></span>
+        <span class="sparkle sparkle-one">✦</span>
+        <span class="sparkle sparkle-two">✧</span>
+        <img class="hero-hamster" src="./games/hamdoku/assets/happy.png" alt="">
+        <img class="hero-seed seed-one" src="./games/hamdoku/assets/seed.png" alt="">
+        <img class="hero-seed seed-two" src="./games/hamdoku/assets/seed.png" alt="">
+      </div>
+      <span class="hero-stamp" aria-hidden="true">play<br>today!</span>
     </section>
 
-    <section class="rules-card" aria-label="ルール">
-      <div class="rule"><span class="rule-icon hamster-rule-icon"><img src="./assets/normal.png" alt=""></span><span>各行・各列・各色に<br>1匹ずつ</span></div>
-      <div class="rule"><span class="rule-icon">↗</span><span>ハムスター同士は<br>斜めも含めて隣接不可</span></div>
+    <section class="games-section" id="games" aria-labelledby="games-title">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow section-eyebrow">PICK A GAME</p>
+          <h2 id="games-title">あそべるゲーム</h2>
+        </div>
+        <span class="game-count">01 <span>/ 01</span></span>
+      </div>
+
+      <a class="game-card" id="hamdoku-card" href="./games/hamdoku/" aria-label="HamDokuをあそぶ">
+        <div class="card-art" aria-hidden="true">
+          <span class="art-orbit orbit-one"></span>
+          <span class="art-orbit orbit-two"></span>
+          <span class="art-spark art-spark-one">✦</span>
+          <span class="art-spark art-spark-two">✧</span>
+          <span class="art-tile tile-one">×</span>
+          <span class="art-tile tile-two">×</span>
+          <img src="./games/hamdoku/assets/happy.png" alt="">
+          <span class="art-tag">きょうの<br>おすすめ</span>
+        </div>
+        <div class="card-copy">
+          <span class="game-type"><span class="type-dot" aria-hidden="true"></span> LOGIC PUZZLE</span>
+          <h3>HamDoku</h3>
+          <p>色と行列を手がかりに、ハムスターを並べよう。</p>
+          <div class="card-bottom">
+            <span class="progress-label" id="hamdoku-progress">すぐ遊べます</span>
+            <span class="play-link">あそぶ <span aria-hidden="true">↗</span></span>
+          </div>
+        </div>
+      </a>
     </section>
 
-    <section class="game-area">
-      <div id="region-progress" class="region-progress" aria-label="色ごとの配置状況"></div>
-      <div class="board-wrap">
-        <div class="board" id="board" role="grid" aria-label="ハムドクの盤面"></div>
-        <div id="placement-effects" class="placement-effects" aria-hidden="true"></div>
-      </div>
-      <p class="gesture-hint">タップで×・2回タップで配置<br>空きからスワイプで×入力・×から消去</p>
-      <div class="action-row">
-        <button class="secondary-button" id="hint-button">💡 ヒント</button>
-        <button class="primary-button" id="retry-button" hidden>やり直す</button>
-      </div>
-    </section>
+    <footer class="site-footer">
+      <span class="footer-mark" aria-hidden="true">●</span>
+      <span>HamGames</span>
+      <span class="footer-note">すべてのゲームは無料で遊べます</span>
+    </footer>
   </main>
-
-  <dialog id="hint-dialog" class="modal">
-    <div id="hint-spotlight" class="hint-spotlight" aria-hidden="true" hidden></div>
-    <div class="modal-content">
-      <p class="eyebrow">ヒント</p>
-      <h2 id="hint-title">ヒント</h2>
-      <p id="hint-copy"></p>
-      <div class="modal-actions">
-        <button class="secondary-button" data-close="hint-dialog">閉じる</button>
-        <button class="primary-button" id="apply-hint-button">×をつける</button>
-      </div>
-    </div>
-  </dialog>
-
-  <dialog id="settings-dialog" class="modal">
-    <div class="modal-content">
-      <p class="eyebrow">SETTINGS</p>
-      <h2>設定</h2>
-      <p>進捗はこの端末に保存されます。</p>
-      <label class="sound-setting"><input type="checkbox" id="sound-toggle"> 効果音</label>
-      <div class="modal-actions stacked">
-        <button class="secondary-button" id="reset-progress-button">はじめから</button>
-        <button class="primary-button" data-close="settings-dialog">閉じる</button>
-      </div>
-    </div>
-  </dialog>
-
-  <dialog id="confirm-dialog" class="modal" aria-labelledby="confirm-title" aria-describedby="confirm-copy">
-    <div class="modal-content">
-      <h2 id="confirm-title"></h2>
-      <p id="confirm-copy"></p>
-      <div class="modal-actions">
-        <button class="secondary-button" id="confirm-cancel">キャンセル</button>
-        <button class="primary-button" id="confirm-accept"></button>
-      </div>
-    </div>
-  </dialog>
-
-  <dialog id="clear-dialog" class="modal clear-modal">
-    <div class="confetti" id="confetti" aria-hidden="true"></div>
-    <div class="modal-content">
-      <img src="./assets/clear.png" alt="喜ぶキンクマハムスター" class="clear-art">
-      <p class="eyebrow">PUZZLE CLEAR</p>
-      <h2>ステージクリア！</h2>
-      <button class="primary-button" id="next-level-button">次のレベル</button>
-    </div>
-  </dialog>
-
 </body>
 </html>

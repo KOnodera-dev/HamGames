@@ -188,6 +188,9 @@ button { touch-action: manipulation; }
 .region-dot::after { content: none; display: none; }
 .region-dot img { position: absolute; z-index: 1; inset: 0; display: block; width: 26px; height: 26px; object-fit: contain; }
 .region-dot.placed::before, .region-dot.placed::after { display: none; }
+.topbar { grid-template-columns: 42px 42px 1fr 42px; gap: 4px; }
+.portal-button { display: grid; place-items: center; color: var(--soft-ink); font-size: 23px; text-decoration: none; }
+.portal-button:focus-visible { outline: 3px solid #866158; outline-offset: 2px; }
 .region-dot.progress-enter { animation: dot-pop .35s ease-out; }
 .gesture-hint { margin: 6px 2px 4px; color: #6f5149; font-size: 12px; line-height: 1.5; }
 .action-row { min-height: 42px; margin-top: 2px; }
