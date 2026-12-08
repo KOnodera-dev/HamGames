@@ -10,7 +10,6 @@
   const seedsEl = $('#seeds');
   const statusEl = $('#status-message');
   const faceEl = $('#hamster-face');
-  const stageCaptionEl = $('#stage-caption');
   const hintDialog = $('#hint-dialog');
   let level = 1;
   let puzzle;
@@ -22,6 +21,61 @@
   let pointerSession = null;
   let previousTap = null;
   let hintTarget = null;
+  let soundEnabled = true;
+  let audioContext;
+  let feedbackTimer;
+
+  function sound(kind) {
+    if (!soundEnabled) return;
+    try {
+      const Audio = window.AudioContext || window.webkitAudioContext;
+      if (!Audio) return;
+      audioContext ||= new Audio();
+      if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
+      const notes = { mark: [520], place: [520, 780], mistake: [240, 180], clear: [523, 659, 784] }[kind];
+      const start = audioContext.currentTime;
+      notes.forEach((frequency, i) => {
+        const oscillator = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+        const time = start + i * .085;
+        oscillator.type = 'sine';
+        oscillator.frequency.setValueAtTime(frequency, time);
+        gain.gain.setValueAtTime(.0001, time);
+        gain.gain.exponentialRampToValueAtTime(.045, time + .015);
+        gain.gain.exponentialRampToValueAtTime(.0001, time + .13);
+        oscillator.connect(gain); gain.connect(audioContext.destination);
+        oscillator.start(time); oscillator.stop(time + .14);
+      });
+    } catch (_) { /* Sound is optional when audio is unavailable. */ }
+  }
+
+  function animateCell(index, name) {
+    boardEl.querySelector(`[data-index="${index}"]`)?.classList.add(name);
+  }
+
+  function placementSparkle(index) {
+    const cell = boardEl.querySelector(`[data-index="${index}"]`);
+    if (!cell || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const layer = $('#placement-effects');
+    const boardRect = layer.getBoundingClientRect();
+    const rect = cell.getBoundingClientRect();
+    const burst = document.createElement('div');
+    burst.className = 'placement-burst';
+    burst.style.left = `${rect.left - boardRect.left + rect.width / 2}px`;
+    burst.style.top = `${rect.top - boardRect.top + rect.height / 2}px`;
+    burst.style.setProperty('--spark-color', COLORS[puzzle.regions[index]]);
+    for (let i = 0; i < 12; i++) {
+      const particle = document.createElement('span');
+      const angle = i * Math.PI * 2 / 12;
+      const distance = rect.width * (.45 + (i % 3) * .18);
+      particle.style.setProperty('--dx', `${Math.cos(angle) * distance}px`);
+      particle.style.setProperty('--dy', `${Math.sin(angle) * distance + rect.height * .28}px`);
+      particle.style.animationDelay = `${(i % 4) * .025}s`;
+      burst.append(particle);
+    }
+    layer.append(burst);
+    window.setTimeout(() => burst.remove(), 950);
+  }
 
   function rngFor(seed) {
     let state = seed >>> 0;
@@ -151,7 +205,7 @@
 
   function save() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ level, pieces, marks, lives, completed }));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ level, pieces, marks, lives, completed, soundEnabled }));
     } catch (_) { /* Private browsing or a full storage area: keep playing in memory. */ }
   }
 
@@ -159,6 +213,7 @@
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
       if (saved && Number.isInteger(saved.level) && saved.level > 0) {
+        soundEnabled = saved.soundEnabled !== false;
         level = saved.level;
         puzzle = createPuzzle(level);
         const length = puzzle.size * puzzle.size;
@@ -186,7 +241,18 @@
     levelEl.textContent = String(level);
     boardEl.style.setProperty('--size', size);
     boardEl.setAttribute('aria-label', `${size}かける${size}の盤面`);
-    seedsEl.innerHTML = Array.from({ length: LIFE_COUNT }, (_, i) => `<span class="seed${i >= lives ? ' used' : ''}" aria-hidden="true">🌻</span>`).join('');
+    seedsEl.innerHTML = Array.from({ length: LIFE_COUNT }, (_, i) => `<span class="seed${i >= lives ? ' used' : ''}" aria-hidden="true"></span>`).join('');
+    seedsEl.setAttribute('aria-label', `のこり ${lives} 回`);
+    const progress = $('#region-progress');
+    progress.replaceChildren(...Array.from({ length: size }, (_, region) => {
+      const dot = document.createElement('span');
+      const placed = pieces.some((value, index) => value && regions[index] === region);
+      dot.className = `region-dot${placed ? ' placed' : ''}`;
+      dot.style.setProperty('--region-color', COLORS[region]);
+      dot.setAttribute('aria-label', `${region + 1}番目の色 ${placed ? '配置済み' : '未配置'}`);
+      if (placed) { const image = document.createElement('img'); image.src = './assets/normal.png'; image.alt = ''; dot.append(image); }
+      return dot;
+    }));
     boardEl.replaceChildren();
     const colorByRegion = COLORS.slice(0, size);
     for (let index = 0; index < size * size; index++) {
@@ -198,30 +264,27 @@
       button.dataset.index = String(index);
       button.style.setProperty('--region-color', colorByRegion[regions[index]]);
       button.setAttribute('role', 'gridcell');
-      button.setAttribute('aria-label', `${row + 1}行${col + 1}列${pieces[index] ? ' ハムちゃん' : marks[index] ? ' ×印' : ' 空き'}`);
+      button.setAttribute('aria-label', `${row + 1}行${col + 1}列${pieces[index] ? ' ハムスター' : marks[index] ? ' ×印' : ' 空き'}`);
       if (fixed.includes(index)) button.classList.add('fixed');
       if (pieces[index]) {
         button.classList.add('hamster');
         const image = document.createElement('img');
         image.src = completed ? './assets/happy.png' : './assets/normal.png';
-        image.alt = fixed.includes(index) ? 'はじめからいるハムちゃん' : 'ハムちゃん';
+        image.alt = fixed.includes(index) ? 'はじめからいるハムスター' : 'ハムスター';
         button.append(image);
       } else if (marks[index]) button.classList.add('marked');
       button.disabled = completed || lives === 0;
       boardEl.append(button);
     }
     if (completed) {
-      statusEl.textContent = 'みんなのおうちが決まったよ！';
+      statusEl.textContent = 'ステージクリア！';
       faceEl.src = './assets/clear.png';
-      stageCaptionEl.textContent = 'おめでとう！';
     } else if (lives === 0) {
-      statusEl.textContent = 'だいじょうぶ。もう一度やってみよう';
+      statusEl.textContent = 'ライフがなくなりました';
       faceEl.src = './assets/sad.png';
-      stageCaptionEl.textContent = 'ゆっくり、もう一度';
     } else {
-      statusEl.textContent = lives === LIFE_COUNT ? 'ハムちゃんをお引っ越しさせよう' : `あと${lives}回チャレンジできるよ`;
+      statusEl.textContent = `残りライフ ${lives}`;
       faceEl.src = './assets/normal.png';
-      stageCaptionEl.textContent = 'ゆっくり考えてね';
     }
     $('#retry-button').hidden = lives !== 0;
     $('#hint-button').disabled = completed || lives === 0;
@@ -231,6 +294,8 @@
     if (completed || lives === 0 || puzzle.fixed.includes(index) || pieces[index]) return;
     marks[index] = marks[index] ? 0 : 1;
     save(); render();
+    if (marks[index]) animateCell(index, 'mark-enter');
+    sound('mark');
   }
 
   function conflicts(index) {
@@ -241,10 +306,10 @@
       if (!pieces[other] || other === index) continue;
       const otherRow = Math.floor(other / puzzle.size);
       const otherCol = other % puzzle.size;
-      if (otherRow === row) return '同じ行には1匹だけだよ';
-      if (otherCol === col) return '同じ列には1匹だけだよ';
-      if (puzzle.regions[other] === region) return '同じ色のエリアには1匹だけだよ';
-      if (Math.abs(otherRow - row) <= 1 && Math.abs(otherCol - col) <= 1) return 'ななめも含めて、となり同士はおやすみ';
+      if (otherRow === row) return '同じ行には1匹だけです';
+      if (otherCol === col) return '同じ列には1匹だけです';
+      if (puzzle.regions[other] === region) return '同じ色には1匹だけです';
+      if (Math.abs(otherRow - row) <= 1 && Math.abs(otherCol - col) <= 1) return 'ハムスター同士は斜めも含めて隣接できません';
     }
     return '';
   }
@@ -255,12 +320,18 @@
     const reason = conflicts(index);
     if (reason) {
       lives--;
+      window.clearTimeout(feedbackTimer);
+      render();
       statusEl.textContent = reason;
       faceEl.src = './assets/sad.png';
       const cell = boardEl.querySelector(`[data-index="${index}"]`);
       cell?.classList.add('wrong');
+      seedsEl.children[lives]?.classList.add('seed-lost');
+      faceEl.classList.add('face-mistake');
+      sound('mistake');
+      if (typeof navigator !== 'undefined') navigator.vibrate?.(35);
       save();
-      window.setTimeout(render, 1000);
+      feedbackTimer = window.setTimeout(() => { faceEl.classList.remove('face-mistake'); render(); }, 1000);
       return;
     }
     pieces[index] = 1;
@@ -268,45 +339,73 @@
     const count = pieces.filter(Boolean).length;
     if (count === puzzle.size) {
       completed = true;
-      save(); render(); showClear();
+      save(); render(); animateCell(index, 'hamster-enter'); sound('clear'); showClear();
     } else {
-      save(); render();
+      save(); render(); animateCell(index, 'hamster-enter');
+      $('#region-progress').children[puzzle.regions[index]]?.classList.add('progress-enter');
+      placementSparkle(index); sound('place');
     }
   }
 
-  function cellFromPoint(x, y) {
-    return document.elementFromPoint(x, y)?.closest?.('.cell') || null;
+  function flushPendingTap() {
+    if (!pendingTap) return;
+    window.clearTimeout(pendingTap);
+    pendingTap = 0;
+    if (previousTap) markCell(previousTap.index);
+    previousTap = null;
+  }
+
+  function swipeSegment(session, x, y) {
+    const rect = boardEl.getBoundingClientRect();
+    const step = Math.max(1, rect.width / puzzle.size / 4);
+    const steps = Math.max(1, Math.ceil(Math.hypot(x - session.lastX, y - session.lastY) / step));
+    let changed = false;
+    for (let n = 0; n <= steps; n++) {
+      const px = session.lastX + (x - session.lastX) * n / steps;
+      const py = session.lastY + (y - session.lastY) * n / steps;
+      const cell = document.elementFromPoint(px, py)?.closest?.('.cell');
+      if (!cell || !boardEl.contains(cell)) continue;
+      const index = Number(cell.dataset.index);
+      if (session.visited.has(index)) continue;
+      session.visited.add(index);
+      if (!marks[index] && !pieces[index] && !puzzle.fixed.includes(index) && lives > 0 && !completed) {
+        marks[index] = 1;
+        changed = true;
+      }
+    }
+    session.lastX = x;
+    session.lastY = y;
+    if (changed) { save(); render(); }
   }
 
   boardEl.addEventListener('pointerdown', (event) => {
     const cell = event.target.closest('.cell');
-    if (!cell || cell.disabled || event.button > 0) return;
+    if (!cell || cell.disabled || event.button > 0 || pointerSession) return;
     event.preventDefault();
-    pointerSession = { id: event.pointerId, index: Number(cell.dataset.index), lastIndex: Number(cell.dataset.index), startX: event.clientX, startY: event.clientY, moved: false };
+    pointerSession = { id: event.pointerId, index: Number(cell.dataset.index), startX: event.clientX, startY: event.clientY, lastX: event.clientX, lastY: event.clientY, moved: false, visited: new Set() };
     boardEl.setPointerCapture?.(event.pointerId);
   });
 
-  boardEl.addEventListener('pointermove', (event) => {
+  function movePointer(event) {
     if (!pointerSession || pointerSession.id !== event.pointerId) return;
-    if (!pointerSession.moved && Math.hypot(event.clientX - pointerSession.startX, event.clientY - pointerSession.startY) > 8) {
-      pointerSession.moved = true;
-      markCell(pointerSession.index);
+    const session = pointerSession;
+    const points = event.getCoalescedEvents?.() || [];
+    for (const point of [...points, event]) {
+      if (!session.moved && Math.hypot(point.clientX - session.startX, point.clientY - session.startY) > 8) {
+        flushPendingTap();
+        session.moved = true;
+      }
+      if (session.moved) swipeSegment(session, point.clientX, point.clientY);
     }
-    if (!pointerSession.moved) return;
-    const cell = cellFromPoint(event.clientX, event.clientY);
-    if (!cell || cell.disabled) return;
-    const index = Number(cell.dataset.index);
-    if (index !== pointerSession.lastIndex) {
-      markCell(index);
-      pointerSession.lastIndex = index;
-    }
-  });
+  }
+  boardEl.addEventListener('pointermove', movePointer);
 
   boardEl.addEventListener('pointerup', (event) => {
     if (!pointerSession || pointerSession.id !== event.pointerId) return;
+    movePointer(event);
     const session = pointerSession;
     pointerSession = null;
-    if (session.moved) { previousTap = null; return; }
+    if (session.moved) return;
     const now = Date.now();
     if (previousTap && pendingTap && previousTap.index === session.index && now - previousTap.time < 260) {
       window.clearTimeout(pendingTap);
@@ -314,11 +413,7 @@
       previousTap = null;
       placeHamster(session.index);
     } else {
-      if (pendingTap) {
-        window.clearTimeout(pendingTap);
-        if (previousTap) markCell(previousTap.index);
-        pendingTap = 0;
-      }
+      flushPendingTap();
       previousTap = { index: session.index, time: now };
       pendingTap = window.setTimeout(() => {
         markCell(session.index);
@@ -328,12 +423,7 @@
     }
   });
 
-  boardEl.addEventListener('pointercancel', () => {
-    pointerSession = null;
-    if (pendingTap) window.clearTimeout(pendingTap);
-    pendingTap = 0;
-    previousTap = null;
-  });
+  boardEl.addEventListener('pointercancel', () => { pointerSession = null; });
   boardEl.addEventListener('keydown', (event) => {
     const cell = event.target.closest('.cell');
     if (!cell || cell.disabled) return;
@@ -374,18 +464,18 @@
     const sourceRow = Math.floor(source / puzzle.size) + 1;
     const sourceCol = source % puzzle.size + 1;
     let copy;
-    if (Math.floor(candidate / puzzle.size) === Math.floor(source / puzzle.size)) copy = `ハムちゃんのいる${sourceRow}行は1匹だけ。ここは候補から外せるよ。`;
-    else if (candidate % puzzle.size === source % puzzle.size) copy = `ハムちゃんのいる${sourceCol}列は1匹だけ。ここは候補から外せるよ。`;
-    else if (puzzle.regions[candidate] === puzzle.regions[source]) copy = '同じ色のエリアには1匹だけ。ここは候補から外せるよ。';
-    else copy = 'ハムちゃんのななめのおとなりはおやすみ。ここは候補から外せるよ。';
-    return { index: candidate, title: `${row}行${col}列に×をつけよう`, copy };
+    if (Math.floor(candidate / puzzle.size) === Math.floor(source / puzzle.size)) copy = `${sourceRow}行にはすでにハムスターがいるため、このマスは候補から外せます。`;
+    else if (candidate % puzzle.size === source % puzzle.size) copy = `${sourceCol}列にはすでにハムスターがいるため、このマスは候補から外せます。`;
+    else if (puzzle.regions[candidate] === puzzle.regions[source]) copy = '同じ色にはすでにハムスターがいるため、このマスは候補から外せます。';
+    else copy = 'ハムスターの斜め隣は候補から外せます。';
+    return { index: candidate, title: `${row}行${col}列に×をつける`, copy };
   }
 
   $('#hint-button').addEventListener('click', () => {
     const hint = findHint();
     if (!hint) {
-      $('#hint-title').textContent = 'まずは1匹お引っ越し';
-      $('#hint-copy').textContent = 'ハムちゃんを盤面に置くと、行・列・色やおとなりのルールから候補をしぼれるよ。';
+      $('#hint-title').textContent = 'ヒントはありません';
+      $('#hint-copy').textContent = '配置済みのハムスターから候補を絞れる場合にヒントを表示します。';
       $('#apply-hint-button').hidden = true;
       hintTarget = null;
     } else {
@@ -394,11 +484,18 @@
       $('#hint-copy').textContent = hint.copy;
       $('#apply-hint-button').hidden = false;
     }
+    const spotlight = $('#hint-spotlight');
+    spotlight.hidden = hintTarget === null;
+    if (hintTarget !== null) {
+      const target = boardEl.querySelector(`[data-index="${hintTarget}"]`);
+      const rect = target.getBoundingClientRect();
+      Object.assign(spotlight.style, { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px`, background: COLORS[puzzle.regions[hintTarget]] });
+    }
     hintDialog.showModal();
   });
 
   $('#apply-hint-button').addEventListener('click', () => {
-    if (hintTarget !== null) { markCell(hintTarget); hintDialog.close(); }
+    if (hintTarget !== null) { markCell(hintTarget); closeModal(hintDialog); }
   });
 
   function showClear() {
@@ -419,25 +516,62 @@
     level++;
     resetPuzzle();
     render();
+    const area = document.querySelector('.game-area');
+    area.classList.remove('level-enter');
+    void area.offsetWidth;
+    area.classList.add('level-enter');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
 
-  $('#restart-button').addEventListener('click', () => {
-    if (window.confirm('このレベルを最初からやり直す？')) { resetPuzzle(); render(); }
-  });
-  $('#retry-button').addEventListener('click', () => { resetPuzzle(); render(); });
-  $('#settings-button').addEventListener('click', () => $('#settings-dialog').showModal());
-  document.querySelectorAll('[data-close]').forEach((button) => button.addEventListener('click', () => document.getElementById(button.dataset.close).close()));
-  $('#reset-progress-button').addEventListener('click', () => {
-    if (window.confirm('レベルと進み具合をすべてリセットする？')) {
-      level = 1;
+  const confirmDialog = $('#confirm-dialog');
+  let confirmAction = null;
+  function closeModal(dialog, afterClose) {
+    if (!dialog.open || dialog.classList.contains('closing')) return;
+    dialog.classList.add('closing');
+    const finish = () => {
+      dialog.classList.remove('closing');
+      dialog.close();
+      if (afterClose) afterClose();
+    };
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) finish();
+    else window.setTimeout(finish, 160);
+  }
+  function askConfirm(kind) {
+    flushPendingTap();
+    const all = kind === 'all';
+    $('#confirm-title').textContent = all ? 'はじめから' : 'ステージのやり直し';
+    $('#confirm-copy').textContent = all ? 'すべての進捗をリセットしますか？' : 'このステージを最初からやり直しますか？';
+    $('#confirm-accept').textContent = all ? 'リセット' : 'やり直す';
+    confirmAction = kind;
+    confirmDialog.showModal();
+  }
+  $('#restart-button').addEventListener('click', () => askConfirm('stage'));
+  $('#retry-button').addEventListener('click', () => askConfirm('stage'));
+  $('#settings-button').addEventListener('click', () => { flushPendingTap(); $('#settings-dialog').showModal(); });
+  $('#sound-toggle').addEventListener('change', (event) => { soundEnabled = event.target.checked; save(); });
+  document.querySelectorAll('[data-close]').forEach((button) => button.addEventListener('click', () => closeModal(document.getElementById(button.dataset.close))));
+  $('#reset-progress-button').addEventListener('click', () => askConfirm('all'));
+  [hintDialog, $('#settings-dialog')].forEach((dialog) => dialog.addEventListener('cancel', (event) => {
+    event.preventDefault();
+    closeModal(dialog);
+  }));
+  $('#clear-dialog').addEventListener('cancel', (event) => event.preventDefault());
+  $('#confirm-cancel').addEventListener('click', () => { confirmAction = null; closeModal(confirmDialog); });
+  confirmDialog.addEventListener('cancel', (event) => { event.preventDefault(); confirmAction = null; closeModal(confirmDialog); });
+  $('#confirm-accept').addEventListener('click', () => {
+    const action = confirmAction;
+    if (!action) return;
+    confirmAction = null;
+    closeModal(confirmDialog, () => {
+      window.clearTimeout(feedbackTimer);
+      if (action === 'all') { level = 1; $('#settings-dialog').close(); }
       resetPuzzle();
-      $('#settings-dialog').close();
       render();
-    }
+    });
   });
 
   load();
+  $('#sound-toggle').checked = soundEnabled;
   render();
   if (completed) showClear();
   window.HamDoku = { getState: () => ({ level, size: puzzle.size, solution: puzzle.solution.slice(), regions: puzzle.regions.slice(), fixed: puzzle.fixed.slice(), pieces: pieces.slice(), marks: marks.slice(), lives, completed, unique: countSolutions(puzzle.size, puzzle.regions, puzzle.fixed) === 1 }) };

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#fbf5ef">
   <meta name="description" content="キンクマハムスターと遊ぶ、やさしいロジックパズル。">
-  <title>HamDoku — ハムちゃんのパズル</title>
+  <title>HamDoku — ハムスターパズル</title>
   <link rel="stylesheet" href="./styles.css">
   <script src="./game.js" defer></script>
 </head>
@@ -18,65 +18,78 @@
     </header>
 
     <section class="status-row" aria-label="プレイ状況">
-      <div class="seeds" id="seeds" aria-label="のこりのチャレンジ"></div>
-      <p class="status-message" id="status-message" aria-live="polite">ハムちゃんをお引っ越しさせよう</p>
+      <div class="seeds" id="seeds" aria-label="残りライフ"></div>
+      <p class="status-message" id="status-message" aria-live="polite">各行・各列・各色に1匹ずつ</p>
     </section>
 
     <section class="rules-card" aria-label="ルール">
-      <div class="rule"><span class="rule-icon">🐹</span><span>各行・列・色のエリアに<br>1匹ずつ</span></div>
-      <div class="rule"><span class="rule-icon">↗</span><span>ななめも含めて<br>となり同士はおやすみ</span></div>
+      <div class="rule"><span class="rule-icon">🐹</span><span>各行・各列・各色に<br>1匹ずつ</span></div>
+      <div class="rule"><span class="rule-icon">↗</span><span>ハムスター同士は<br>斜めも含めて隣接不可</span></div>
     </section>
 
     <section class="game-area">
       <div class="hamster-stage">
         <img id="hamster-face" src="./assets/normal.png" alt="キンクマハムスター">
-        <p id="stage-caption">ゆっくり考えてね</p>
       </div>
+      <div id="region-progress" class="region-progress" aria-label="色ごとの配置状況"></div>
       <div class="board-wrap">
         <div class="board" id="board" role="grid" aria-label="ハムドクの盤面"></div>
+        <div id="placement-effects" class="placement-effects" aria-hidden="true"></div>
       </div>
-      <p class="gesture-hint">タップで×印 · 同じマスをすばやく2回タップでハムちゃん<br>空きマスをなぞると×印を続けてつけられるよ</p>
+      <p class="gesture-hint">タップで×印 · 同じマスを2回タップで配置<br>スワイプで空きマスに×印</p>
       <div class="action-row">
         <button class="secondary-button" id="hint-button">💡 ヒント</button>
-        <button class="primary-button" id="retry-button" hidden>もう一度あそぶ</button>
+        <button class="primary-button" id="retry-button" hidden>やり直す</button>
       </div>
     </section>
   </main>
 
   <dialog id="hint-dialog" class="modal">
+    <div id="hint-spotlight" class="hint-spotlight" aria-hidden="true" hidden></div>
     <div class="modal-content">
-      <p class="eyebrow">ちいさなヒント</p>
-      <h2 id="hint-title">ここを見てみよう</h2>
+      <p class="eyebrow">ヒント</p>
+      <h2 id="hint-title">ヒント</h2>
       <p id="hint-copy"></p>
       <div class="modal-actions">
-        <button class="secondary-button" data-close="hint-dialog">とじる</button>
-        <button class="primary-button" id="apply-hint-button">ここに置く</button>
+        <button class="secondary-button" data-close="hint-dialog">閉じる</button>
+        <button class="primary-button" id="apply-hint-button">×をつける</button>
       </div>
     </div>
   </dialog>
 
   <dialog id="settings-dialog" class="modal">
     <div class="modal-content">
-      <p class="eyebrow">おうちの設定</p>
+      <p class="eyebrow">SETTINGS</p>
       <h2>設定</h2>
-      <p>進み具合はこの端末に保存されます。</p>
+      <p>進捗はこの端末に保存されます。</p>
+      <label class="sound-setting"><input type="checkbox" id="sound-toggle"> 効果音</label>
       <div class="modal-actions stacked">
-        <button class="secondary-button" id="reset-progress-button">はじめからにする</button>
-        <button class="primary-button" data-close="settings-dialog">とじる</button>
+        <button class="secondary-button" id="reset-progress-button">はじめから</button>
+        <button class="primary-button" data-close="settings-dialog">閉じる</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="confirm-dialog" class="modal" aria-labelledby="confirm-title" aria-describedby="confirm-copy">
+    <div class="modal-content">
+      <h2 id="confirm-title"></h2>
+      <p id="confirm-copy"></p>
+      <div class="modal-actions">
+        <button class="secondary-button" id="confirm-cancel">キャンセル</button>
+        <button class="primary-button" id="confirm-accept"></button>
       </div>
     </div>
   </dialog>
 
   <dialog id="clear-dialog" class="modal clear-modal">
+    <div class="confetti" id="confetti" aria-hidden="true"></div>
     <div class="modal-content">
-      <img src="./assets/clear.png" alt="やったね！" class="clear-art">
+      <img src="./assets/clear.png" alt="喜ぶキンクマハムスター" class="clear-art">
       <p class="eyebrow">PUZZLE CLEAR</p>
-      <h2>おひっこし大成功！</h2>
-      <p>ハムちゃんたちのおうちが決まったよ。</p>
-      <button class="primary-button" id="next-level-button">つぎのレベルへ</button>
+      <h2>ステージクリア！</h2>
+      <button class="primary-button" id="next-level-button">次のレベル</button>
     </div>
   </dialog>
 
-  <div class="confetti" id="confetti" aria-hidden="true"></div>
 </body>
 </html>
