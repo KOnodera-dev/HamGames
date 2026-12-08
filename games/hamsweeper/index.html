@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fbf5ef">
+  <meta name="description" content="眠っているハムスターを起こさないように、数字を手がかりに安全なマスを開くパズル。">
+  <title>HamSweeper — おやすみパズル</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./logic.js" defer></script>
+  <script src="./game.js" defer></script>
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <a class="icon-button portal-button" href="../../" aria-label="HamGamesへ戻る" title="ゲーム一覧へ戻る">⌂</a>
+      <div class="game-brand"><span class="brand-kicker">HAMSTER PUZZLE</span><strong>HamSweeper</strong></div>
+      <button class="icon-button" id="restart-button" aria-label="やり直し" title="やり直し">↻</button>
+      <button class="icon-button settings-button" id="settings-button" aria-label="設定" title="設定">⚙</button>
+    </header>
+
+    <section class="game-info" aria-label="ゲーム情報">
+      <label class="difficulty-label" for="difficulty-select"><span>難易度</span>
+        <select id="difficulty-select">
+          <option value="easy">やさしい</option>
+          <option value="normal">ふつう</option>
+          <option value="hard">むずかしい</option>
+        </select>
+      </label>
+      <div class="count-panel" aria-live="polite">
+        <span class="ham-count"><img src="./assets/sleeping.png" alt=""><span>ハムスター <strong id="ham-count">10</strong>匹</span></span>
+        <span class="flag-count"><span class="mini-flag" aria-hidden="true">Z</span> フラグ <strong id="flag-count">0</strong></span>
+      </div>
+    </section>
+
+    <section class="status-card" aria-live="polite">
+      <img id="status-face" src="./assets/sleeping.png" alt="">
+      <p id="status-message">安全なマスを開こう</p>
+      <span id="generation-spinner" class="spinner" aria-hidden="true" hidden></span>
+    </section>
+
+    <section class="board-section" aria-label="HamSweeperの盤面">
+      <div class="board-frame">
+        <div id="board" class="board" role="group" aria-label="ハムスターの隠れた盤面"></div>
+      </div>
+      <p class="board-note" id="board-note">数字を手がかりに、眠っているハムスターを避けよう。</p>
+    </section>
+
+    <section class="control-panel" aria-label="操作">
+      <div class="mode-switch" role="group" aria-label="マスをタップしたときの操作">
+        <button class="mode-button active" id="mode-open" type="button" aria-pressed="true"><span aria-hidden="true">◉</span> 開く</button>
+        <button class="mode-button" id="mode-flag" type="button" aria-pressed="false"><span class="mini-flag" aria-hidden="true">Z</span> フラグ</button>
+      </div>
+      <button class="hint-button" id="hint-button" type="button"><span aria-hidden="true">✦</span> ヒント</button>
+    </section>
+    <p class="generation-message" id="generation-message" role="status" hidden></p>
+  </main>
+
+  <dialog id="hint-dialog" class="modal">
+    <div class="modal-content">
+      <p class="eyebrow">HINT</p>
+      <h2 id="hint-title">ヒント</h2>
+      <p id="hint-copy"></p>
+      <button class="primary-button" data-close="hint-dialog">わかった</button>
+    </div>
+  </dialog>
+
+  <dialog id="restart-dialog" class="modal">
+    <div class="modal-content">
+      <p class="eyebrow">NEW BOARD</p>
+      <h2>どうする？</h2>
+      <p>同じ盤面からやり直すか、新しい問題を始められます。</p>
+      <div class="modal-actions stacked">
+        <button class="secondary-button" id="same-board-button">同じ盤面でやり直す</button>
+        <button class="primary-button" id="new-board-button">新しい盤面</button>
+        <button class="text-button" data-close="restart-dialog">続ける</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="confirm-dialog" class="modal">
+    <div class="modal-content">
+      <p class="eyebrow">CHANGE DIFFICULTY</p>
+      <h2>盤面を変える？</h2>
+      <p id="confirm-copy">今の途中経過は消えます。</p>
+      <div class="modal-actions">
+        <button class="secondary-button" id="confirm-cancel">続ける</button>
+        <button class="primary-button" id="confirm-accept">盤面を変える</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="settings-dialog" class="modal">
+    <div class="modal-content">
+      <p class="eyebrow">SETTINGS</p>
+      <h2>設定</h2>
+      <label class="sound-setting"><input type="checkbox" id="sound-toggle"> 効果音</label>
+      <p class="settings-help">スマートフォンは「開く／フラグ」を選んでタップ。PCは左クリックで開き、右クリックでフラグを切り替えます。</p>
+      <button class="primary-button" data-close="settings-dialog">閉じる</button>
+    </div>
+  </dialog>
+
+  <dialog id="result-dialog" class="modal result-modal">
+    <div class="modal-content">
+      <img id="result-art" class="result-art" src="./assets/sleeping-group.png" alt="">
+      <p class="eyebrow" id="result-eyebrow">PUZZLE CLEAR</p>
+      <h2 id="result-title">みんなぐっすり</h2>
+      <p id="result-copy">ハムスターを起こさずにクリア！</p>
+      <div class="modal-actions stacked">
+        <button class="primary-button" id="result-retry">同じ難易度でもう一度</button>
+        <button class="secondary-button" id="result-new">難易度を選ぶ</button>
+      </div>
+    </div>
+  </dialog>
+</body>
+</html>

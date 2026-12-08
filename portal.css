@@ -79,6 +79,10 @@ a { color: inherit; -webkit-tap-highlight-color: transparent; }
 .play-link { display: inline-flex; align-items: center; gap: 9px; padding: 9px 16px; border-radius: 999px; background: #e99e43; color: white; box-shadow: 0 4px 10px rgb(211 139 54 / 22%); font-size: 12px; font-weight: 800; transition: background .2s, transform .2s; }
 .game-card:hover .play-link { background: #dc8b2d; transform: translateX(2px); }
 .play-link span { font-size: 15px; }
+.card-art.thumbnail-art { min-height: 0; aspect-ratio: 4 / 3; background: #f6dfc5; }
+.card-art.thumbnail-art::before { display: none; }
+.card-art.thumbnail-art > img { width: 100%; height: 100%; object-fit: cover; filter: none; }
+.game-card:hover .card-art.thumbnail-art > img { transform: scale(1.025); }
 .site-footer { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 9px 3px 0; color: #9e8174; font-size: 11px; font-weight: 800; }
 .footer-mark { color: #e5b05f; font-size: 10px; }
 .footer-note { margin-left: auto; color: #b19b8f; font-size: 10px; font-weight: 500; }
@@ -103,6 +107,8 @@ a { color: inherit; -webkit-tap-highlight-color: transparent; }
   .game-card { grid-template-columns: 1fr; min-height: 0; border-radius: 21px; }
   .card-art { min-height: 210px; }
   .card-art > img { width: 130px; height: 174px; }
+  .card-art.thumbnail-art { min-height: 0; }
+  .card-art.thumbnail-art > img { width: 100%; height: 100%; }
   .card-copy { padding: 19px 20px 18px; }
   .card-copy h3 { margin-top: 7px; font-size: 24px; }
   .card-copy > p { font-size: 12px; }
