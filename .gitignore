@@ -1,0 +1,15 @@
+# Private reference material and original kit (keep generated app assets in /assets).
+/HamDoku_kit/
+
+# Original app packages and personal reference photos.
+*.apk
+*.aab
+*.ipa
+personal-photos/
+reference-photos/
+
+# Local tooling output.
+.DS_Store
+Thumbs.db
+node_modules/
+.playwright/

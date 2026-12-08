@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fbf5ef">
+  <meta name="description" content="キンクマハムスターと遊ぶ、やさしいロジックパズル。">
+  <title>HamDoku — ハムちゃんのパズル</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./game.js" defer></script>
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <button class="icon-button" id="restart-button" aria-label="このレベルをやり直す" title="やり直す">↶</button>
+      <div class="level-label"><span>LEVEL</span><strong id="level-number">1</strong></div>
+      <button class="icon-button" id="settings-button" aria-label="設定" title="設定">⚙</button>
+    </header>
+
+    <section class="status-row" aria-label="プレイ状況">
+      <div class="seeds" id="seeds" aria-label="のこりのチャレンジ"></div>
+      <p class="status-message" id="status-message" aria-live="polite">ハムちゃんをお引っ越しさせよう</p>
+    </section>
+
+    <section class="rules-card" aria-label="ルール">
+      <div class="rule"><span class="rule-icon">🐹</span><span>各行・列・色のエリアに<br>1匹ずつ</span></div>
+      <div class="rule"><span class="rule-icon">↗</span><span>ななめも含めて<br>となり同士はおやすみ</span></div>
+    </section>
+
+    <section class="game-area">
+      <div class="hamster-stage">
+        <img id="hamster-face" src="./assets/normal.png" alt="キンクマハムスター">
+        <p id="stage-caption">ゆっくり考えてね</p>
+      </div>
+      <div class="board-wrap">
+        <div class="board" id="board" role="grid" aria-label="ハムドクの盤面"></div>
+      </div>
+      <p class="gesture-hint">タップで×印 · 同じマスをすばやく2回タップでハムちゃん<br>空きマスをなぞると×印を続けてつけられるよ</p>
+      <div class="action-row">
+        <button class="secondary-button" id="hint-button">💡 ヒント</button>
+        <button class="primary-button" id="retry-button" hidden>もう一度あそぶ</button>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="hint-dialog" class="modal">
+    <div class="modal-content">
+      <p class="eyebrow">ちいさなヒント</p>
+      <h2 id="hint-title">ここを見てみよう</h2>
+      <p id="hint-copy"></p>
+      <div class="modal-actions">
+        <button class="secondary-button" data-close="hint-dialog">とじる</button>
+        <button class="primary-button" id="apply-hint-button">ここに置く</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="settings-dialog" class="modal">
+    <div class="modal-content">
+      <p class="eyebrow">おうちの設定</p>
+      <h2>設定</h2>
+      <p>進み具合はこの端末に保存されます。</p>
+      <div class="modal-actions stacked">
+        <button class="secondary-button" id="reset-progress-button">はじめからにする</button>
+        <button class="primary-button" data-close="settings-dialog">とじる</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="clear-dialog" class="modal clear-modal">
+    <div class="modal-content">
+      <img src="./assets/clear.png" alt="やったね！" class="clear-art">
+      <p class="eyebrow">PUZZLE CLEAR</p>
+      <h2>おひっこし大成功！</h2>
+      <p>ハムちゃんたちのおうちが決まったよ。</p>
+      <button class="primary-button" id="next-level-button">つぎのレベルへ</button>
+    </div>
+  </dialog>
+
+  <div class="confetti" id="confetti" aria-hidden="true"></div>
+</body>
+</html>
