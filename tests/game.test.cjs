@@ -34,6 +34,7 @@ function makeApp(initial = null) {
   vm.runInNewContext(fs.readFileSync('game.js', 'utf8'), { document: doc, window: win, localStorage: { getItem: () => stored, setItem: (_, v) => { stored = v; } }, navigator: {}, Date, Math, JSON, Set, Array, Number, String, Error });
   app.event = (type, index, x, y) => els.board.fire(type, { pointerId: 1, button: 0, target: els.board.children[index], clientX: x, clientY: y, preventDefault() {} });
   app.tap = index => { const n = win.HamDoku.getState().size; const x = (index % n + .5) * 400 / n, y = (Math.floor(index / n) + .5) * 400 / n; app.event('pointerdown', index, x, y); app.event('pointerup', index, x, y); };
+  app.doubleTap = index => { app.tap(index); app.tap(index); };
   app.key = (index, key) => els.board.fire('keydown', { target: els.board.children[index], key, preventDefault() {} });
   return app;
 }
@@ -55,6 +56,40 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
   app.els['restart-button'].fire('click'); assert(app.els['confirm-dialog'].open); app.els['confirm-cancel'].fire('click'); assert.equal(JSON.stringify(app.window.HamDoku.getState()), before, 'cancel preserves state');
   app.els['restart-button'].fire('click'); app.els['confirm-accept'].fire('click'); assert.equal(app.window.HamDoku.getState().level, 1); assert(!app.window.HamDoku.getState().marks.some(Boolean));
   app.key(1, 'Enter'); const restored = makeApp(app.saved()); assert.deepEqual(Array.from(restored.window.HamDoku.getState().marks), Array.from(app.window.HamDoku.getState().marks));
+  const scoringApp = makeApp();
+  let scoring = scoringApp.window.HamDoku.getState();
+  const firstCorrect = scoring.solution.find(i => !scoring.fixed.includes(i));
+  scoringApp.doubleTap(firstCorrect);
+  scoring = scoringApp.window.HamDoku.getState();
+  assert.equal(scoring.pieces[firstCorrect], 1, 'unique-solution cell is accepted');
+  assert.equal(scoring.lives, 3, 'correct placement costs no life');
+  const occupied = scoring.pieces.map((v, i) => v ? i : -1).filter(i => i >= 0);
+  const legalWrong = Array.from({length: scoring.size ** 2}, (_, i) => i).find(i => {
+    if (scoring.solution.includes(i) || scoring.pieces[i]) return false;
+    const r = Math.floor(i / scoring.size), c = i % scoring.size;
+    return occupied.every(j => { const jr = Math.floor(j / scoring.size), jc = j % scoring.size; return r !== jr && c !== jc && scoring.regions[i] !== scoring.regions[j] && !(Math.abs(r-jr) <= 1 && Math.abs(c-jc) <= 1); });
+  });
+  assert.notEqual(legalWrong, undefined, 'puzzle includes a rule-legal incorrect cell');
+  scoringApp.doubleTap(legalWrong);
+  scoring = scoringApp.window.HamDoku.getState();
+  assert.equal(scoring.pieces[legalWrong], 0, 'legal but incorrect cell is not placed');
+  assert.equal(scoring.marks[legalWrong], 1, 'incorrect cell becomes an X');
+  assert.equal(scoring.lives, 2, 'legal but incorrect placement costs one life');
+  const violation = Array.from({length: scoring.size}, (_, col) => Math.floor(firstCorrect / scoring.size) * scoring.size + col).find(i => i !== firstCorrect && !scoring.pieces[i] && !scoring.fixed.includes(i));
+  assert.notEqual(violation, undefined, 'row provides a rule-violating cell');
+  scoringApp.doubleTap(violation);
+  scoring = scoringApp.window.HamDoku.getState();
+  assert.equal(scoring.pieces[violation], 0, 'rule-violating cell is not placed');
+  assert.equal(scoring.marks[violation], 1, 'rule-violating cell becomes an X');
+  assert.equal(scoring.lives, 1, 'rule-violating placement costs one life');
+  const snap = JSON.parse(scoringApp.saved());
+  const restoredScoring = makeApp(JSON.stringify(snap)).window.HamDoku.getState();
+  assert.equal(restoredScoring.lives, 1, 'mistake life restores');
+  assert.equal(restoredScoring.marks[legalWrong], 1, 'incorrect X restores');
+  const clearApp = makeApp();
+  const clearSolution = clearApp.window.HamDoku.getState().solution;
+  for (const index of clearSolution) clearApp.doubleTap(index);
+  assert.equal(clearApp.window.HamDoku.getState().completed, true, 'clear requires all solution cells');
   const levelTwo = makeApp(JSON.stringify({ level: 2, soundEnabled: false })); levelTwo.els['restart-button'].fire('click'); levelTwo.els['confirm-accept'].fire('click'); assert.equal(levelTwo.window.HamDoku.getState().level, 2, 'stage reset preserves level'); levelTwo.els['settings-button'].fire('click'); levelTwo.els['reset-progress-button'].fire('click'); assert(levelTwo.els['confirm-dialog'].open); levelTwo.els['confirm-cancel'].fire('click'); assert.equal(levelTwo.window.HamDoku.getState().level, 2); levelTwo.els['reset-progress-button'].fire('click'); levelTwo.els['confirm-accept'].fire('click'); assert.equal(levelTwo.window.HamDoku.getState().level, 1);
   for (let level = 1; level <= 21; level++) { const s = makeApp(JSON.stringify({level})).window.HamDoku.getState(); assert(s.unique); assert.equal(new Set(s.solution.map(i => i % s.size)).size, s.size); assert.equal(new Set(s.solution.map(i => s.regions[i])).size, s.size); for (let r=1;r<s.size;r++) assert(Math.abs(s.solution[r]%s.size-s.solution[r-1]%s.size)>1); for(let c=0;c<s.size;c++){const group=s.regions.map((v,i)=>v===c?i:-1).filter(i=>i>=0),seen=new Set([group[0]]),q=[group[0]];while(q.length){const i=q.shift();for(const j of group)if(!seen.has(j)&&Math.abs(Math.floor(i/s.size)-Math.floor(j/s.size))+Math.abs(i%s.size-j%s.size)===1){seen.add(j);q.push(j)}} assert.equal(seen.size,group.length);}}
   console.log('Passed: swipe interpolation and preservation, tap/double tap, modal cancellation and reset, storage, levels 1–21 uniqueness and connected regions.');

@@ -219,9 +219,13 @@
         const length = puzzle.size * puzzle.size;
         pieces = Array.isArray(saved.pieces) && saved.pieces.length === length ? saved.pieces.map((v) => Number.isInteger(v) && v === 1 ? 1 : 0) : Array(length).fill(0);
         marks = Array.isArray(saved.marks) && saved.marks.length === length ? saved.marks.map((v) => Number.isInteger(v) && v === 1 ? 1 : 0) : Array(length).fill(0);
+        for (let index = 0; index < length; index++) {
+          if (pieces[index] && !puzzle.solution.includes(index)) { pieces[index] = 0; marks[index] = 1; }
+          if (puzzle.solution.includes(index)) marks[index] = 0;
+        }
         for (const index of puzzle.fixed) pieces[index] = 1;
         lives = Number.isInteger(saved.lives) ? Math.max(0, Math.min(LIFE_COUNT, saved.lives)) : LIFE_COUNT;
-        completed = !!saved.completed;
+        completed = puzzle.solution.every((index) => pieces[index]);
       } else resetPuzzle();
     } catch (_) { resetPuzzle(); }
   }
@@ -316,13 +320,14 @@
 
   function placeHamster(index) {
     if (completed || lives === 0 || puzzle.fixed.includes(index)) return;
-    if (pieces[index]) { pieces[index] = 0; save(); render(); return; }
+    if (pieces[index]) return;
     const reason = conflicts(index);
-    if (reason) {
+    if (reason || !puzzle.solution.includes(index)) {
+      marks[index] = 1;
       lives--;
       window.clearTimeout(feedbackTimer);
       render();
-      statusEl.textContent = reason;
+      statusEl.textContent = reason || '正解位置ではありません';
       faceEl.src = './assets/sad.png';
       const cell = boardEl.querySelector(`[data-index="${index}"]`);
       cell?.classList.add('wrong');
@@ -336,8 +341,7 @@
     }
     pieces[index] = 1;
     marks[index] = 0;
-    const count = pieces.filter(Boolean).length;
-    if (count === puzzle.size) {
+    if (puzzle.solution.every((solutionIndex) => pieces[solutionIndex])) {
       completed = true;
       save(); render(); animateCell(index, 'hamster-enter'); sound('clear'); showClear();
     } else {
