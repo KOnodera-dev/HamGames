@@ -25,27 +25,91 @@
   let audioContext;
   let feedbackTimer;
 
-  function sound(kind) {
+  const TAP_DELAY = 260;
+  const CLEAR_ARRIVAL_MS = 300;
+  const clearDialog = $('#clear-dialog');
+  const nextLevelButton = $('#next-level-button');
+  // Each layer defines onset, initial and final pitch, duration, peak gain,
+  // attack time and waveform. The short upper layers give the pops texture.
+  const effects = {
+    mark: [[0, 730, 460, .095, .112, .004, 'sine'], [0, 1450, 860, .034, .029, .002, 'triangle']],
+    erase: [[0, 460, 285, .082, .078, .006, 'sine'], [0, 910, 490, .032, .020, .003, 'triangle']],
+    place: [[0, 390, 670, .17, .16, .008, 'sine'], [.017, 995, 740, .105, .055, .005, 'triangle']],
+    mistake: [[0, 245, 155, .23, .15, .019, 'sine'], [.025, 380, 250, .15, .045, .012, 'triangle']],
+    hint: [[0, 784, 784, .23, .085, .007, 'triangle'], [.072, 1175, 1175, .26, .073, .009, 'sine'], [.072, 2350, 2350, .12, .023, .006, 'sine']],
+    clear: [[0, 523, 523, .27, .10, .011, 'triangle'], [.075, 659, 659, .30, .10, .012, 'triangle'],
+      [.15, 784, 784, .36, .11, .013, 'triangle'], [.25, 1047, 1047, .48, .11, .018, 'sine'],
+      [.25, 659, 659, .39, .07, .018, 'sine'], [.25, 1568, 1568, .21, .035, .009, 'sine']],
+    click: [[0, 540, 330, .052, .063, .004, 'triangle']]
+  };
+  let audioOutput;
+  let audioResume;
+  let lastMarkSound = -Infinity;
+  let lastClickSound = -Infinity;
+  let activeEffects = [];
+
+  function unlockAudio() {
     if (!soundEnabled) return;
     try {
       const Audio = window.AudioContext || window.webkitAudioContext;
       if (!Audio) return;
-      audioContext ||= new Audio();
-      if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
-      const notes = { mark: [520], place: [520, 780], mistake: [240, 180], clear: [523, 659, 784] }[kind];
-      const start = audioContext.currentTime;
-      notes.forEach((frequency, i) => {
-        const oscillator = audioContext.createOscillator();
-        const gain = audioContext.createGain();
-        const time = start + i * .085;
-        oscillator.type = 'sine';
-        oscillator.frequency.setValueAtTime(frequency, time);
-        gain.gain.setValueAtTime(.0001, time);
-        gain.gain.exponentialRampToValueAtTime(.045, time + .015);
-        gain.gain.exponentialRampToValueAtTime(.0001, time + .13);
-        oscillator.connect(gain); gain.connect(audioContext.destination);
-        oscillator.start(time); oscillator.stop(time + .14);
+      if (!audioContext) {
+        audioContext = new Audio();
+        audioOutput = audioContext.createGain();
+        audioOutput.gain.value = .8;
+        audioOutput.connect(audioContext.destination);
+      }
+      if (audioContext.state !== 'running' && !audioResume) {
+        const request = audioContext.resume();
+        audioResume = request.catch(() => {}).finally(() => { audioResume = null; });
+      }
+    } catch (_) { /* Sound is optional when audio is unavailable. */ }
+  }
+
+  function sound(kind, pitch = 1) {
+    if (!soundEnabled || !audioContext) return;
+    if (audioContext.state !== 'running') {
+      // The triggering gesture may still be unlocking the audio device.
+      // Do not collect a queue of sounds while the browser is suspended.
+      const requestedAt = Date.now();
+      audioResume?.then(() => {
+        if (audioContext.state === 'running' && Date.now() - requestedAt < 100) sound(kind, pitch);
       });
+      return;
+    }
+    try {
+      const layers = effects[kind];
+      const start = audioContext.currentTime;
+      const isMark = kind === 'mark' || kind === 'erase';
+      if (isMark && start - lastMarkSound < .048) return;
+      if (kind === 'click' && start - lastClickSound < .07) return;
+
+      activeEffects = activeEffects.filter(({ end }) => end > start);
+      const peak = layers.reduce((sum, layer) => sum + layer[4], 0);
+      const activePeak = activeEffects.reduce((sum, effect) => sum + effect.peak, 0);
+      // Reserve room for the fanfare, even if several inputs land together.
+      if (activePeak + peak > (kind === 'clear' ? 1.25 : .72)) return;
+      const end = start + Math.max(...layers.map(([offset, , , duration]) => offset + duration));
+      activeEffects.push({ end, peak });
+      if (isMark) lastMarkSound = start;
+      if (kind === 'click') lastClickSound = start;
+
+      for (const [offset, from, to, duration, volume, attack, wave] of layers) {
+        const time = start + offset;
+        const oscillator = audioContext.createOscillator();
+        const envelope = audioContext.createGain();
+        oscillator.type = wave;
+        oscillator.frequency.setValueAtTime(from * pitch, time);
+        oscillator.frequency.exponentialRampToValueAtTime(to * pitch, time + duration * .55);
+        envelope.gain.setValueAtTime(.0001, time);
+        envelope.gain.exponentialRampToValueAtTime(volume, time + attack);
+        envelope.gain.exponentialRampToValueAtTime(.0001, time + duration);
+        oscillator.connect(envelope);
+        envelope.connect(audioOutput);
+        oscillator.onended = () => { oscillator.disconnect(); envelope.disconnect(); };
+        oscillator.start(time);
+        oscillator.stop(time + duration);
+      }
     } catch (_) { /* Sound is optional when audio is unavailable. */ }
   }
 
@@ -221,9 +285,9 @@
         marks = Array.isArray(saved.marks) && saved.marks.length === length ? saved.marks.map((v) => Number.isInteger(v) && v === 1 ? 1 : 0) : Array(length).fill(0);
         for (let index = 0; index < length; index++) {
           if (pieces[index] && !puzzle.solution.includes(index)) { pieces[index] = 0; marks[index] = 1; }
-          if (puzzle.solution.includes(index)) marks[index] = 0;
+          if (pieces[index]) marks[index] = 0;
         }
-        for (const index of puzzle.fixed) pieces[index] = 1;
+        for (const index of puzzle.fixed) { pieces[index] = 1; marks[index] = 0; }
         lives = Number.isInteger(saved.lives) ? Math.max(0, Math.min(LIFE_COUNT, saved.lives)) : LIFE_COUNT;
         completed = puzzle.solution.every((index) => pieces[index]);
       } else resetPuzzle();
@@ -294,12 +358,22 @@
     $('#hint-button').disabled = completed || lives === 0;
   }
 
-  function markCell(index) {
-    if (completed || lives === 0 || puzzle.fixed.includes(index) || pieces[index]) return;
-    marks[index] = marks[index] ? 0 : 1;
-    save(); render();
-    if (marks[index]) animateCell(index, 'mark-enter');
-    sound('mark');
+  function setMark(index, value) {
+    if (completed || lives === 0 || pieces[index] || marks[index] === value) return false;
+    marks[index] = value;
+    const cell = boardEl.querySelector(`[data-index="${index}"]`);
+    cell.classList.remove('mark-enter', 'mark-exit', 'wrong', 'marked');
+    cell.classList.add(...(value ? ['marked', 'mark-enter'] : ['mark-exit']));
+    const row = Math.floor(index / puzzle.size) + 1;
+    const col = index % puzzle.size + 1;
+    cell.setAttribute('aria-label', `${row}行${col}列${value ? ' ×印' : ' 空き'}`);
+    return true;
+  }
+
+  function markCell(index, value = 1 - marks[index]) {
+    if (!setMark(index, value)) return;
+    save();
+    sound(value ? 'mark' : 'erase');
   }
 
   function conflicts(index) {
@@ -341,52 +415,82 @@
     }
     pieces[index] = 1;
     marks[index] = 0;
-    if (puzzle.solution.every((solutionIndex) => pieces[solutionIndex])) {
-      completed = true;
-      save(); render(); animateCell(index, 'hamster-enter'); sound('clear'); showClear();
-    } else {
-      save(); render(); animateCell(index, 'hamster-enter');
-      $('#region-progress').children[puzzle.regions[index]]?.classList.add('progress-enter');
-      placementSparkle(index); sound('place');
+    completed = puzzle.solution.every((solutionIndex) => pieces[solutionIndex]);
+    window.clearTimeout(feedbackTimer);
+    faceEl.classList.remove('face-mistake');
+    if (completed) {
+      clearPendingTap();
+      pointerSession = null;
     }
+    save();
+    render();
+    animateCell(index, 'hamster-enter');
+    $('#region-progress').children[puzzle.regions[index]]?.classList.add('progress-enter');
+    placementSparkle(index);
+    if (completed) {
+      showClear();
+      sound('clear');
+    } else sound('place');
   }
 
-  function flushPendingTap() {
-    if (!pendingTap) return;
+  function clearPendingTap() {
     window.clearTimeout(pendingTap);
     pendingTap = 0;
-    if (previousTap) markCell(previousTap.index);
     previousTap = null;
   }
 
+  function flushPendingTap() {
+    const tap = previousTap;
+    clearPendingTap();
+    if (tap) markCell(tap.index);
+  }
+
   function swipeSegment(session, x, y) {
-    const rect = boardEl.getBoundingClientRect();
-    const step = Math.max(1, rect.width / puzzle.size / 4);
-    const steps = Math.max(1, Math.ceil(Math.hypot(x - session.lastX, y - session.lastY) / step));
-    let changed = false;
-    for (let n = 0; n <= steps; n++) {
-      const px = session.lastX + (x - session.lastX) * n / steps;
-      const py = session.lastY + (y - session.lastY) * n / steps;
-      const cell = document.elementFromPoint(px, py)?.closest?.('.cell');
-      if (!cell || !boardEl.contains(cell)) continue;
-      const index = Number(cell.dataset.index);
-      if (session.visited.has(index)) continue;
-      session.visited.add(index);
-      if (!marks[index] && !pieces[index] && !puzzle.fixed.includes(index) && lives > 0 && !completed) {
-        marks[index] = 1;
-        changed = true;
-      }
+    const { left, top, width, height } = session.rect;
+    const dx = x - session.lastX;
+    const dy = y - session.lastY;
+    const size = puzzle.size;
+    const columnPitch = (width + session.columnGap) / size;
+    const rowPitch = (height + session.rowGap) / size;
+    // Split the segment at every row and column boundary. A midpoint
+    // in each interval visits even cells crossed briefly near a corner.
+    const boundaries = [0, 1];
+    for (let i = 0; i <= size; i++) {
+      const tx = (left - session.columnGap / 2 + i * columnPitch - session.lastX) / dx;
+      const ty = (top - session.rowGap / 2 + i * rowPitch - session.lastY) / dy;
+      if (tx > 0 && tx < 1) boundaries.push(tx);
+      if (ty > 0 && ty < 1) boundaries.push(ty);
+    }
+    boundaries.sort((a, b) => a - b);
+    let changes = 0;
+    for (let i = 1; i < boundaries.length; i++) {
+      if (boundaries[i] - boundaries[i - 1] < 1e-9) continue;
+      const t = (boundaries[i - 1] + boundaries[i]) / 2;
+      const col = Math.floor((session.lastX + dx * t - left + session.columnGap / 2) / columnPitch);
+      const row = Math.floor((session.lastY + dy * t - top + session.rowGap / 2) / rowPitch);
+      if (col < 0 || col >= size || row < 0 || row >= size) continue;
+      changes += Number(setMark(row * size + col, session.value));
     }
     session.lastX = x;
     session.lastY = y;
-    if (changed) { save(); render(); }
+    return changes;
   }
 
   boardEl.addEventListener('pointerdown', (event) => {
     const cell = event.target.closest('.cell');
-    if (!cell || cell.disabled || event.button > 0 || pointerSession) return;
+    if (!cell || cell.disabled || completed || lives === 0 || event.button > 0 || pointerSession) return;
     event.preventDefault();
-    pointerSession = { id: event.pointerId, index: Number(cell.dataset.index), startX: event.clientX, startY: event.clientY, lastX: event.clientX, lastY: event.clientY, moved: false, visited: new Set() };
+    if (event.pointerType !== 'touch') unlockAudio();
+    const index = Number(cell.dataset.index);
+    if (previousTap && (previousTap.index !== index || Date.now() - previousTap.time >= TAP_DELAY)) flushPendingTap();
+    const style = window.getComputedStyle?.(boardEl);
+    pointerSession = {
+      id: event.pointerId, index, startX: event.clientX, startY: event.clientY,
+      lastX: event.clientX, lastY: event.clientY, moved: false,
+      value: pieces[index] ? null : 1 - marks[index],
+      rect: boardEl.getBoundingClientRect(),
+      columnGap: parseFloat(style?.columnGap) || 0, rowGap: parseFloat(style?.rowGap) || 0
+    };
     boardEl.setPointerCapture?.(event.pointerId);
   });
 
@@ -394,45 +498,64 @@
     if (!pointerSession || pointerSession.id !== event.pointerId) return;
     const session = pointerSession;
     const points = event.getCoalescedEvents?.() || [];
+    let changes = 0;
     for (const point of [...points, event]) {
       if (!session.moved && Math.hypot(point.clientX - session.startX, point.clientY - session.startY) > 8) {
-        flushPendingTap();
+        clearPendingTap();
         session.moved = true;
+        if (session.value !== null) changes += Number(setMark(session.index, session.value));
       }
-      if (session.moved) swipeSegment(session, point.clientX, point.clientY);
+      if (session.moved && session.value !== null) changes += swipeSegment(session, point.clientX, point.clientY);
+    }
+    if (changes) {
+      save();
+      if (audioContext?.state === 'running') {
+        session.needsSound = false;
+        sound(session.value ? 'mark' : 'erase', .97 + Math.random() * .06);
+      } else session.needsSound = true;
     }
   }
   boardEl.addEventListener('pointermove', movePointer);
 
   boardEl.addEventListener('pointerup', (event) => {
     if (!pointerSession || pointerSession.id !== event.pointerId) return;
+    unlockAudio();
     movePointer(event);
     const session = pointerSession;
     pointerSession = null;
-    if (session.moved) return;
+    if (session.moved) {
+      if (session.needsSound) sound(session.value ? 'mark' : 'erase');
+      return;
+    }
     const now = Date.now();
-    if (previousTap && pendingTap && previousTap.index === session.index && now - previousTap.time < 260) {
-      window.clearTimeout(pendingTap);
-      pendingTap = 0;
-      previousTap = null;
+    if (previousTap && previousTap.index === session.index && now - previousTap.time < TAP_DELAY) {
+      clearPendingTap();
       placeHamster(session.index);
     } else {
       flushPendingTap();
       previousTap = { index: session.index, time: now };
       pendingTap = window.setTimeout(() => {
-        markCell(session.index);
-        pendingTap = 0;
-        previousTap = null;
-      }, 260);
+        if (!pointerSession || pointerSession.index !== session.index) flushPendingTap();
+      }, TAP_DELAY);
     }
   });
 
-  boardEl.addEventListener('pointercancel', () => { pointerSession = null; });
+  function cancelPointer(event) {
+    if (pointerSession?.id !== event.pointerId) return;
+    pointerSession = null;
+    flushPendingTap();
+  }
+  boardEl.addEventListener('pointercancel', cancelPointer);
+  boardEl.addEventListener('lostpointercapture', cancelPointer);
   boardEl.addEventListener('keydown', (event) => {
     const cell = event.target.closest('.cell');
-    if (!cell || cell.disabled) return;
-    if (event.key === 'Enter') { event.preventDefault(); markCell(Number(cell.dataset.index)); }
-    if (event.key === ' ') { event.preventDefault(); placeHamster(Number(cell.dataset.index)); }
+    if (!cell || cell.disabled || !['Enter', ' '].includes(event.key)) return;
+    event.preventDefault();
+    if (event.repeat || pointerSession) return;
+    unlockAudio();
+    flushPendingTap();
+    if (event.key === 'Enter') markCell(Number(cell.dataset.index));
+    else placeHamster(Number(cell.dataset.index));
   });
 
   function findHint() {
@@ -476,6 +599,8 @@
   }
 
   $('#hint-button').addEventListener('click', () => {
+    unlockAudio();
+    sound('hint');
     const hint = findHint();
     if (!hint) {
       $('#hint-title').textContent = 'ヒントはありません';
@@ -499,10 +624,11 @@
   });
 
   $('#apply-hint-button').addEventListener('click', () => {
-    if (hintTarget !== null) { markCell(hintTarget); closeModal(hintDialog); }
+    if (hintTarget !== null) { unlockAudio(); markCell(hintTarget, 1); closeModal(hintDialog); }
   });
 
   function showClear() {
+    if (!completed || clearDialog.open) return;
     const box = $('#confetti');
     const shades = ['#f3bd42', '#ee92b5', '#69badd', '#70c1a5', '#f49a3b'];
     box.replaceChildren(...Array.from({ length: 42 }, (_, i) => {
@@ -512,11 +638,18 @@
       piece.style.animationDelay = `${Math.random() * 0.7}s`;
       return piece;
     }));
-    $('#clear-dialog').showModal();
+    // The next button can appear under the last cell on small screens.
+    // Keep extra taps from the finishing gesture out of the dialog controls.
+    nextLevelButton.disabled = true;
+    clearDialog.showModal();
+    window.setTimeout(() => { nextLevelButton.disabled = false; }, CLEAR_ARRIVAL_MS);
   }
 
-  $('#next-level-button').addEventListener('click', () => {
-    $('#clear-dialog').close();
+  nextLevelButton.addEventListener('click', () => {
+    if (!completed || !clearDialog.open || nextLevelButton.disabled) return;
+    unlockAudio();
+    sound('click');
+    clearDialog.close();
     level++;
     resetPuzzle();
     render();
@@ -552,14 +685,30 @@
   $('#restart-button').addEventListener('click', () => askConfirm('stage'));
   $('#retry-button').addEventListener('click', () => askConfirm('stage'));
   $('#settings-button').addEventListener('click', () => { flushPendingTap(); $('#settings-dialog').showModal(); });
-  $('#sound-toggle').addEventListener('change', (event) => { soundEnabled = event.target.checked; save(); });
-  document.querySelectorAll('[data-close]').forEach((button) => button.addEventListener('click', () => closeModal(document.getElementById(button.dataset.close))));
+  $('#sound-toggle').addEventListener('change', (event) => {
+    soundEnabled = event.target.checked;
+    if (audioOutput) audioOutput.gain.value = soundEnabled ? .8 : 0;
+    if (soundEnabled) { unlockAudio(); sound('click'); }
+    save();
+  });
+  // Button clicks also cover keyboard activation and trusted mobile clicks.
+  for (const id of ['restart-button', 'retry-button', 'settings-button', 'reset-progress-button', 'confirm-cancel', 'confirm-accept']) {
+    $(`#${id}`).addEventListener('click', playButtonSound);
+  }
+  function playButtonSound() {
+    unlockAudio();
+    sound('click');
+  }
+  document.querySelectorAll('[data-close]').forEach((button) => button.addEventListener('click', () => { playButtonSound(); closeModal(document.getElementById(button.dataset.close)); }));
   $('#reset-progress-button').addEventListener('click', () => askConfirm('all'));
   [hintDialog, $('#settings-dialog')].forEach((dialog) => dialog.addEventListener('cancel', (event) => {
     event.preventDefault();
     closeModal(dialog);
   }));
-  $('#clear-dialog').addEventListener('cancel', (event) => event.preventDefault());
+  clearDialog.addEventListener('cancel', (event) => event.preventDefault());
+  nextLevelButton.addEventListener('keydown', (event) => {
+    if (event.repeat) event.preventDefault();
+  });
   $('#confirm-cancel').addEventListener('click', () => { confirmAction = null; closeModal(confirmDialog); });
   confirmDialog.addEventListener('cancel', (event) => { event.preventDefault(); confirmAction = null; closeModal(confirmDialog); });
   $('#confirm-accept').addEventListener('click', () => {
