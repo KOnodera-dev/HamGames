@@ -13,30 +13,27 @@
   <main class="app-shell">
     <header class="topbar">
       <button class="icon-button" id="restart-button" aria-label="このレベルをやり直す" title="やり直す">↶</button>
-      <div class="level-label"><span>LEVEL</span><strong id="level-number">1</strong></div>
+      <div class="level-label"><span>レベル</span><strong id="level-number">1</strong></div>
       <button class="icon-button" id="settings-button" aria-label="設定" title="設定">⚙</button>
     </header>
 
     <section class="status-row" aria-label="プレイ状況">
-      <div class="seeds" id="seeds" aria-label="残りライフ"></div>
-      <p class="status-message" id="status-message" aria-live="polite">各行・各列・各色に1匹ずつ</p>
+      <div class="seeds" id="seeds" aria-label="ライフ"></div>
+      <div class="feedback-row"><img id="hamster-face" class="status-face" src="./assets/normal.png" alt=""><p class="status-message" id="status-message" aria-live="polite"></p></div>
     </section>
 
     <section class="rules-card" aria-label="ルール">
-      <div class="rule"><span class="rule-icon">🐹</span><span>各行・各列・各色に<br>1匹ずつ</span></div>
+      <div class="rule"><span class="rule-icon hamster-rule-icon"><img src="./assets/normal.png" alt=""></span><span>各行・各列・各色に<br>1匹ずつ</span></div>
       <div class="rule"><span class="rule-icon">↗</span><span>ハムスター同士は<br>斜めも含めて隣接不可</span></div>
     </section>
 
     <section class="game-area">
-      <div class="hamster-stage">
-        <img id="hamster-face" src="./assets/normal.png" alt="キンクマハムスター">
-      </div>
       <div id="region-progress" class="region-progress" aria-label="色ごとの配置状況"></div>
       <div class="board-wrap">
         <div class="board" id="board" role="grid" aria-label="ハムドクの盤面"></div>
         <div id="placement-effects" class="placement-effects" aria-hidden="true"></div>
       </div>
-      <p class="gesture-hint">タップで×印 · 同じマスを2回タップで配置<br>スワイプで空きマスに×印</p>
+      <p class="gesture-hint">タップで×・2回タップで配置<br>スワイプで連続×入力</p>
       <div class="action-row">
         <button class="secondary-button" id="hint-button">💡 ヒント</button>
         <button class="primary-button" id="retry-button" hidden>やり直す</button>

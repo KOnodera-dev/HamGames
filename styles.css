@@ -170,3 +170,52 @@ button { touch-action: manipulation; }
   .board-wrap { width: min(100%, calc(100dvh - 265px)); }
   .rule { min-height: 38px; }
 }
+
+/* Asset-led UI refinements */
+.level-label span { letter-spacing: .05em; color: var(--ink); font-size: 13px; }
+.status-row { min-height: 50px; gap: 3px; padding: 3px 0 7px; }
+.seeds { min-height: 30px; gap: 14px; }
+.seed { display: block; width: 25px; height: 25px; transform: none; border-radius: 0; background: none; filter: none; }
+.seed img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.seed.used { opacity: .2; filter: grayscale(.55); }
+.seed.seed-lost { animation: seed-away .65s ease-out both; }
+.feedback-row { display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 18px; }
+.status-face { width: 19px; height: 18px; object-fit: contain; transform-origin: center; animation: breathe 3s ease-in-out infinite; }
+.status-face.face-mistake { animation: face-shake .42s ease-in-out; }
+.hamster-rule-icon { display: grid; place-items: center; width: 25px; height: 25px; }
+.hamster-rule-icon img { width: 100%; height: 100%; object-fit: contain; }
+.rule { min-height: 47px; font-size: clamp(11px, 3vw, 13px); }
+.game-area { padding-top: 3px; }
+.cell.hamster img { width: 85%; height: 85%; }
+.cell.marked::before, .cell.wrong::before {
+  content: ""; position: absolute; inset: 16%; width: 68%; height: 68%;
+  background: var(--mark-color, #fffaf2);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M29 29L71 71M71 29L29 71' fill='none' stroke='white' stroke-width='13' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M29 29L71 71M71 29L29 71' fill='none' stroke='white' stroke-width='13' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  border-radius: 0; box-shadow: none; pointer-events: none;
+}
+.cell.marked::after, .cell.wrong::after { content: none; display: none; }
+.cell.marked { --mark-color: #fffaf2; }
+.cell.wrong { --mark-color: #ff6b24; }
+.cell.mark-enter::before { animation: mark-pop .23s cubic-bezier(.2,1.55,.4,1) backwards; }
+.region-progress { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 28px; margin: 0 auto 5px; }
+.region-dot { position: relative; display: block; flex: 0 0 26px; width: 26px; height: 26px; padding: 0; background: transparent; box-shadow: none; }
+.region-dot::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 25% 43%, var(--region-color) 34%, transparent 37%), radial-gradient(circle at 75% 43%, var(--region-color) 34%, transparent 37%); }
+.region-dot::after { content: ""; position: absolute; width: 23px; height: 18px; left: 1.5px; bottom: 0; border-radius: 48% 48% 45% 45%; background: var(--region-color); }
+.region-dot img { position: absolute; z-index: 1; inset: 0; display: block; width: 26px; height: 26px; object-fit: contain; }
+.region-dot.placed::before, .region-dot.placed::after { display: none; }
+.region-dot.progress-enter { animation: dot-pop .35s ease-out; }
+.gesture-hint { margin: 6px 2px 4px; color: #6f5149; font-size: 12px; line-height: 1.5; }
+.action-row { min-height: 42px; margin-top: 2px; }
+@keyframes mark-pop { from { opacity: 0; transform: scale(.24); } 68% { opacity: 1; transform: scale(1.08); } to { transform: scale(1); } }
+@media (max-width: 459px) {
+  .app-shell { padding-left: max(10px, env(safe-area-inset-left)); padding-right: max(10px, env(safe-area-inset-right)); }
+  .rules-card { gap: 6px; padding: 7px; }
+  .rule { gap: 6px; padding: 0 4px; }
+  .board-wrap { width: min(100%, calc(100dvh - 255px)); min-width: min(100%, 240px); padding: clamp(7px, 2vw, 10px); }
+  .region-progress { gap: clamp(3px, 1.4vw, 6px); }
+  .region-dot { flex-basis: clamp(20px, 6vw, 26px); width: clamp(20px, 6vw, 26px); height: clamp(20px, 6vw, 26px); }
+  .region-dot img { width: 100%; height: 100%; }
+  .region-dot::before { inset: 0; }
+  .region-dot::after { width: 90%; height: 68%; left: 5%; }
+}

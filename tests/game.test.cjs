@@ -92,5 +92,12 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
   assert.equal(clearApp.window.HamDoku.getState().completed, true, 'clear requires all solution cells');
   const levelTwo = makeApp(JSON.stringify({ level: 2, soundEnabled: false })); levelTwo.els['restart-button'].fire('click'); levelTwo.els['confirm-accept'].fire('click'); assert.equal(levelTwo.window.HamDoku.getState().level, 2, 'stage reset preserves level'); levelTwo.els['settings-button'].fire('click'); levelTwo.els['reset-progress-button'].fire('click'); assert(levelTwo.els['confirm-dialog'].open); levelTwo.els['confirm-cancel'].fire('click'); assert.equal(levelTwo.window.HamDoku.getState().level, 2); levelTwo.els['reset-progress-button'].fire('click'); levelTwo.els['confirm-accept'].fire('click'); assert.equal(levelTwo.window.HamDoku.getState().level, 1);
   for (let level = 1; level <= 21; level++) { const s = makeApp(JSON.stringify({level})).window.HamDoku.getState(); assert(s.unique); assert.equal(new Set(s.solution.map(i => i % s.size)).size, s.size); assert.equal(new Set(s.solution.map(i => s.regions[i])).size, s.size); for (let r=1;r<s.size;r++) assert(Math.abs(s.solution[r]%s.size-s.solution[r-1]%s.size)>1); for(let c=0;c<s.size;c++){const group=s.regions.map((v,i)=>v===c?i:-1).filter(i=>i>=0),seen=new Set([group[0]]),q=[group[0]];while(q.length){const i=q.shift();for(const j of group)if(!seen.has(j)&&Math.abs(Math.floor(i/s.size)-Math.floor(j/s.size))+Math.abs(i%s.size-j%s.size)===1){seen.add(j);q.push(j)}} assert.equal(seen.size,group.length);}}
+  const html = fs.readFileSync('index.html', 'utf8');
+  const css = fs.readFileSync('styles.css', 'utf8');
+  const seed = fs.readFileSync('assets/seed.png');
+  assert(fs.readFileSync('game.js', 'utf8').includes('./assets/seed.png'), 'life icons use the seed asset');
+  assert(seed.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10])) && seed[25] === 6, 'seed asset is a transparent RGBA PNG');
+  assert(css.includes('.board { display: grid; aspect-ratio: 1;') || /\.board\s*\{[^}]*aspect-ratio:\s*1/s.test(css), 'board remains square');
+  assert(css.includes('100dvh') && css.includes('max-width: 459px'), 'small mobile viewport styles are present');
   console.log('Passed: swipe interpolation and preservation, tap/double tap, modal cancellation and reset, storage, levels 1–21 uniqueness and connected regions.');
 })().catch(error => { console.error(error); process.exitCode = 1; });

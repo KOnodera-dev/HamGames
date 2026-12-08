@@ -245,7 +245,7 @@
     levelEl.textContent = String(level);
     boardEl.style.setProperty('--size', size);
     boardEl.setAttribute('aria-label', `${size}かける${size}の盤面`);
-    seedsEl.innerHTML = Array.from({ length: LIFE_COUNT }, (_, i) => `<span class="seed${i >= lives ? ' used' : ''}" aria-hidden="true"></span>`).join('');
+    seedsEl.innerHTML = Array.from({ length: LIFE_COUNT }, (_, i) => `<span class="seed${i >= lives ? ' used' : ''}" aria-hidden="true"><img src="./assets/seed.png" alt=""></span>`).join('');
     seedsEl.setAttribute('aria-label', `のこり ${lives} 回`);
     const progress = $('#region-progress');
     progress.replaceChildren(...Array.from({ length: size }, (_, region) => {
@@ -287,7 +287,7 @@
       statusEl.textContent = 'ライフがなくなりました';
       faceEl.src = './assets/sad.png';
     } else {
-      statusEl.textContent = `残りライフ ${lives}`;
+      statusEl.textContent = '';
       faceEl.src = './assets/normal.png';
     }
     $('#retry-button').hidden = lives !== 0;
